@@ -271,6 +271,17 @@ export const TransactionModel = {
     return row && toTransaction(row);
   },
 
+  /** Loads the sales for a polling pass in one query, including their paid totals. */
+  findAll(ids: readonly string[]): Transaction[] {
+    if (ids.length === 0) return [];
+    const uniqueIds = [...new Set(ids)];
+    const placeholders = uniqueIds.map(() => '?').join(', ');
+    const rows = getDb()
+      .prepare(`${SELECT} WHERE t.id IN (${placeholders})`)
+      .all(...uniqueIds) as unknown as TransactionRow[];
+    return rows.map(toTransaction);
+  },
+
   findItemsByTransactionId(id: string): TransactionItem[] {
     const rows = getDb()
       .prepare('SELECT * FROM transaction_items WHERE transaction_id = ? ORDER BY rowid')
