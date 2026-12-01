@@ -311,11 +311,22 @@ export function cancelPaymentRequest(requestId: string): PaymentRequest {
  */
 export function expireStaleRequests(now = new Date()): number {
   const stale = PaymentRequestModel.listExpired(now.toISOString());
+  if (stale.length === 0) return 0;
+  const sales = new Map(
+    TransactionModel.findAll(stale.map((request) => request.transactionId)).map((sale) => [
+      sale.id,
+      sale,
+    ]),
+  );
   for (const request of stale) {
     PaymentRequestModel.setStatus(request.id, 'expired');
-    const sale = TransactionModel.findById(request.transactionId);
-    if (sale?.status === 'pending' && sale.paidCents === 0) TransactionModel.void(sale.id);
-    emit('payment:expired', PaymentRequestModel.findById(request.id));
+    const sale = sales.get(request.transactionId);
+    if (sale?.status === 'pending' && sale.paidCents === 0) {
+      TransactionModel.void(sale.id);
+      // More than one expired request can refer to the same sale.
+      sales.delete(sale.id);
+    }
+    emit('payment:expired', { ...request, status: 'expired' });
   }
   return stale.length;
 }
