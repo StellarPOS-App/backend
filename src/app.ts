@@ -92,7 +92,6 @@ export function createApp(): express.Express {
     }),
   );
   app.use(responseTime);
-  app.use(compression());
   if (!config.isTest) {
     app.use(
       morgan(config.isProd ? 'combined' : 'dev', {
