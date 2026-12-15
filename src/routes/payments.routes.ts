@@ -66,10 +66,9 @@ router.post(
   '/requests',
   validateBody(createRequestSchema),
   asyncHandler(async (req, res) => {
-    sendSuccess(res, await checkout.createPaymentRequest(req.body.transactionId), 201);
     sendSuccess(
       res,
-      checkout.createPaymentRequest(req.body.transactionId, req.body.memo as string | undefined),
+      await checkout.createPaymentRequest(req.body.transactionId, req.body.memo as string | undefined),
       201,
     );
   }),

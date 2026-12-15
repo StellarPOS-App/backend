@@ -3,11 +3,9 @@ import { UserModel } from '@/models/user.model';
 import { summarize, type Summary } from '@/services/analytics.service';
 import { queueEmail } from '@/services/email.service';
 import { logger } from '@/utils/logger';
+import { formatStoreMoney } from '@/utils/storeCurrency';
 
-/** Formats a cent amount as a dollar string, e.g. 10050 → "$100.50". */
-function fmt(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
+const fmt = (units: number) => formatStoreMoney(units, config.store);
 
 function buildReport(summary: Summary, storeName: string): { subject: string; text: string } {
   const date = new Date().toLocaleDateString('en-US', {

@@ -2,11 +2,9 @@ import { config } from '@/config/config';
 import type { Payment } from '@/models/payment.model';
 import type { Transaction, TransactionItem } from '@/models/transaction.model';
 import type { Email } from '@/services/email.service';
+import { formatStoreMoney } from '@/utils/storeCurrency';
 
-const money = (cents: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: config.store.currency }).format(
-    cents / 100,
-  );
+const money = (units: number) => formatStoreMoney(units, config.store);
 
 const escape = (s: string) =>
   s

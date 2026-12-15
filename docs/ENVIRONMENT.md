@@ -60,6 +60,7 @@ whole numbers, or the server refuses to start.
 | Variable | Default | Description |
 |---|---|---|
 | `STORE_NAME` | `StellarPOS Store` | Store name shown on receipts and in `GET /api/v1/store`. |
+| `STORE_CURRENCY_DECIMALS` | `2` | Minor-unit digits (0–7) for all integer `*Cents` fields. Use 0 for JPY or 3 for KWD. Configure before storing prices. Changing this value reinterprets existing amounts without migrating them. Stellar asset precision stays at seven digits. |
 | `STORE_CURRENCY` | `USD` | ISO 4217 code for prices and receipts. Stored in upper case. |
 | `TAX_RATE_BPS` | `0` | Sales tax in basis points, from `0` to `10000`. `750` means 7.5%. |
 
