@@ -1,5 +1,8 @@
 /**
- * Merchant self-service routes.
+ * Merchant account self-service routes (`/api/v1/merchant`).
+ *
+ * Distinct from `/api/v1/store` (`store.routes.ts`), which exposes public POS
+ * storefront bootstrap settings and admin/manager store wallet balances.
  *
  * POST /api/v1/merchant/export
  *   Queues a GDPR Article 20 data-portability export for the signed-in

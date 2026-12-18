@@ -29,15 +29,6 @@ router.post(
   validateBody(createPaymentSchema),
   idempotency(),
   asyncHandler(async (req, res) => {
-    const idempotencyKey = req.headers['idempotency-key'] as string | undefined;
-    if (idempotencyKey) {
-      const cached = idempotencyStore.get(idempotencyKey);
-      if (cached && Date.now() - cached.timestamp < IDEMPOTENCY_TTL_MS) {
-        sendSuccess(res, cached.result, 200);
-        return;
-      }
-    }
-
     const body = req.body as {
       transactionId: string;
       method: 'cash' | 'card' | 'stellar';
@@ -53,11 +44,7 @@ router.post(
           })
         : checkout.recordOfflinePayment({ ...body, method: body.method });
 
-    if (idempotencyKey) {
-      idempotencyStore.set(idempotencyKey, { result, timestamp: Date.now() });
-    }
     return sendSuccess(res, result, 201);
-    sendSuccess(res, result, 201);
   }),
 );
 
@@ -68,7 +55,10 @@ router.post(
   asyncHandler(async (req, res) => {
     sendSuccess(
       res,
-      await checkout.createPaymentRequest(req.body.transactionId, req.body.memo as string | undefined),
+      await checkout.createPaymentRequest(
+        req.body.transactionId,
+        req.body.memo as string | undefined,
+      ),
       201,
     );
   }),

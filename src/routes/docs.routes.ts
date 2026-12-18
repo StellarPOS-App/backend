@@ -75,6 +75,34 @@ const openApiSpec = {
         responses: { 200: { description: 'List of transactions' } },
       },
     },
+    '/api/v1/store': {
+      get: {
+        tags: ['Storefront (Public)'],
+        summary: 'Public: fetch POS terminal store settings and Stellar checkout config',
+        responses: { 200: { description: 'Public store configuration' } },
+      },
+    },
+    '/api/v1/store/wallet': {
+      get: {
+        tags: ['Store Operations (Admin)'],
+        summary: 'Admin/Manager: fetch live Stellar balances for the receiving store wallet',
+        responses: {
+          200: { description: 'Store receiving wallet status and balances' },
+          401: { description: 'Authentication required' },
+          403: { description: 'Admin or manager role required' },
+        },
+      },
+    },
+    '/api/v1/merchant/export': {
+      post: {
+        tags: ['Merchant Self-Service'],
+        summary: 'Authenticated: queue GDPR Article 20 merchant data-portability export',
+        responses: {
+          202: { description: 'Export queued' },
+          401: { description: 'Authentication required' },
+        },
+      },
+    },
   },
 };
 

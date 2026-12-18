@@ -115,7 +115,7 @@ async function expectedFor(sale: Transaction, memo?: string): Promise<Expected> 
     asset: configuredAsset(),
     // The rate comes from the Redis-backed FX cache, not from a live API call
     // on every conversion. See exchangeRate.service.ts.
-    amount: centsToAssetAmount(sale.balanceCents, await getAssetRate(), config.store.currencyDecimals),
+    amount: centsToAssetAmount(sale.balanceCents, await getAssetRate()),
     memo,
   };
 }
@@ -170,24 +170,27 @@ export async function createPaymentRequest(
 
   const destination = merchantAccount();
   const asset = configuredAsset();
-  const amount = centsToAssetAmount(sale.balanceCents, await getAssetRate(), config.store.currencyDecimals);
-  // Keep the checkout unique AND readable: merchant name + total + reference
-  // in a MEMO_TEXT that never exceeds Stellar's 28-byte limit.
-  let memo = buildCheckoutMemo({
-    decimals: config.store.currencyDecimals,
-    merchantName: config.store.name,
-    totalCents: sale.balanceCents,
-    reference: sale.reference,
-    unique: randomToken(4),
-  });
-  // Validate merchant-supplied memos at the boundary: the wallet builds the
-  // transaction envelope from the URI below and Stellar rejects an oversized
-  // MEMO_TEXT with a cryptic error.
+  const amount = centsToAssetAmount(
+    sale.balanceCents,
+    await getAssetRate(),
+    config.store.currencyDecimals,
+  );
+  // Validate merchant-supplied memos at the boundary; otherwise build a
+  // unique human-readable MEMO_TEXT within Stellar's 28-byte limit.
+  let memo: string;
   if (requestedMemo) {
     memo = validateStellarMemo(requestedMemo, 'Stellar text memo');
     if (PaymentRequestModel.findByMemo(memo)) {
       throw conflict('This memo is already used by another payment request');
     }
+  } else {
+    memo = buildCheckoutMemo({
+      decimals: config.store.currencyDecimals,
+      merchantName: config.store.name,
+      totalCents: sale.balanceCents,
+      reference: sale.reference,
+      unique: randomToken(4),
+    });
   }
   const expiresAt = new Date(Date.now() + config.stellar.paymentTtlMinutes * 60_000).toISOString();
 

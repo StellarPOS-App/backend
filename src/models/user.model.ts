@@ -14,7 +14,6 @@ interface UserRow {
   email: string;
   password_hash: string;
   role: Role;
-  active?: number;
   email_verified_at?: string | null;
   kyc_status: KycStatus;
   active: number;
@@ -27,9 +26,7 @@ export interface User {
   email: string;
   passwordHash: string;
   role: Role;
-  active: boolean;
   emailVerified: boolean;
-  active: number;
   kycStatus: KycStatus;
   active: boolean;
   createdAt: string;
@@ -43,9 +40,7 @@ const toUser = (r: UserRow): User => ({
   email: r.email,
   passwordHash: r.password_hash,
   role: r.role,
-  active: r.active !== 0,
   emailVerified: Boolean(r.email_verified_at),
-  active: r.active,
   kycStatus: r.kyc_status ?? 'pending',
   active: r.active !== 0,
   createdAt: r.created_at,
