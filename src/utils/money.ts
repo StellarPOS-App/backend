@@ -1,5 +1,5 @@
 /**
- * Money helpers. Store prices are integer cents; Stellar amounts are strings
+ * Money helpers. Store prices are integer minor units; Stellar amounts are strings
  * with up to 7 decimals (stroops). Both are handled as integers (number for
  * cents, bigint for stroops) so no amount ever passes through a float.
  */
@@ -23,18 +23,19 @@ export function fromStroops(stroops: bigint): string {
 }
 
 /**
- * Converts a store-currency total in cents into the Stellar asset amount the
+ * Converts a store-currency total in minor units into the Stellar asset amount the
  * customer must pay, given `rate` = store-currency units per 1 asset unit.
  * Rounds up to the next stroop so the merchant is never short-paid.
  */
-export function centsToAssetAmount(cents: number, rate: string): string {
-  if (!Number.isInteger(cents) || cents < 0)
+export function centsToAssetAmount(cents: number, rate: string, decimals = 2): string {
+  if (!Number.isSafeInteger(cents) || cents < 0)
     throw new Error('cents must be a non-negative integer');
   const rateStroops = toStroops(rate);
   if (rateStroops === 0n) throw new Error('Asset rate must be greater than zero');
-  // stroops = (cents / 100) / rate * 1e7 = cents * 1e12 / rateStroops
-  const numerator = BigInt(cents) * 1_000_000_000_000n;
-  const stroops = (numerator + rateStroops - 1n) / rateStroops;
+  // Both the rate and the result use Stellar's seven decimal places.
+  const numerator = BigInt(cents) * STROOPS_PER_UNIT * STROOPS_PER_UNIT;
+  const denominator = 10n ** BigInt(decimals) * rateStroops;
+  const stroops = (numerator + denominator - 1n) / denominator;
   return fromStroops(stroops);
 }
 
