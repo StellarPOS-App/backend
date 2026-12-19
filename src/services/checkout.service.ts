@@ -33,7 +33,7 @@ import { randomToken } from '@/utils/helpers';
 import { logger } from '@/utils/logger';
 import { centsToAssetAmount } from '@/utils/money';
 import { validateStellarMemo } from '@/utils/stellarMemo';
-import { stellarTransactions } from '@/utils/metrics';
+import { recordStellarTransaction } from '@/utils/metrics';
 
 /** Where a Stellar payment came from, for the stellar_transactions_total metric. */
 type StellarSource = 'checkout_request' | 'manual_hash' | 'watcher';
@@ -145,7 +145,7 @@ export async function recordStellarPayment(input: {
       amountCents: sale.balanceCents,
       status: 'failed',
     });
-    stellarTransactions.inc({ source: 'manual_hash', outcome: 'rejected' });
+    recordStellarTransaction({ source: 'manual_hash', outcome: 'rejected' });
     throw new AppError(`Stellar payment could not be verified: ${result.reason}`, 402);
   }
   const payment = PaymentModel.create({
@@ -155,7 +155,7 @@ export async function recordStellarPayment(input: {
     status: 'completed',
     stellarTxHash: input.stellarTxHash,
   });
-  stellarTransactions.inc({ source: 'manual_hash', outcome: 'settled' });
+  recordStellarTransaction({ source: 'manual_hash', outcome: 'settled' });
   return { payment, transaction: completeIfPaid(sale.id) };
 }
 
@@ -232,7 +232,7 @@ function settleRequest(
   });
   const sale = completeIfPaid(request.transactionId);
   if (settled) {
-    stellarTransactions.inc({ source, outcome: 'settled' });
+    recordStellarTransaction({ source, outcome: 'settled' });
     emit('payment:confirmed', {
       request: PaymentRequestModel.findById(request.id),
       transaction: sale,
@@ -261,7 +261,7 @@ export async function verifyPaymentRequest(
     memo: request.memo,
   });
   if (!result.verified) {
-    stellarTransactions.inc({ source: 'checkout_request', outcome: 'rejected' });
+    recordStellarTransaction({ source: 'checkout_request', outcome: 'rejected' });
     throw new AppError(`Stellar payment could not be verified: ${result.reason}`, 402);
   }
 
@@ -287,7 +287,7 @@ export async function handleIncomingPayment(p: IncomingPayment): Promise<boolean
     amount: request.amount,
   };
   if (!paymentSatisfies(p, expected)) {
-    stellarTransactions.inc({ source: 'watcher', outcome: 'rejected' });
+    recordStellarTransaction({ source: 'watcher', outcome: 'rejected' });
     logger.warn(
       `Payment ${p.txHash} carries memo ${tx.memo} but pays ${p.amount} ${p.assetCode}; expected ${request.amount} ${request.assetCode}`,
     );

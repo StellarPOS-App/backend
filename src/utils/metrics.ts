@@ -75,11 +75,39 @@ export const transactionsCreated = new Counter({
   registers: [registry],
 });
 
+const TRANSACTION_RATE_WINDOW_MS = 60_000;
+/** Completion times (ms) of Stellar transactions inside the last minute. */
+const recentTransactionTimes: number[] = [];
+
+function pruneRecentTransactions(now: number): void {
+  const cutoff = now - TRANSACTION_RATE_WINDOW_MS;
+  while (recentTransactionTimes.length > 0 && recentTransactionTimes[0] < cutoff) {
+    recentTransactionTimes.shift();
+  }
+}
+
 export const transactionRate = new Gauge({
   name: 'transaction_rate_per_minute',
   help: 'Estimated transaction throughput per minute',
   registers: [registry],
+  collect() {
+    // The window is the last 60 s, so the count is the per-minute rate.
+    pruneRecentTransactions(Date.now());
+    this.set(recentTransactionTimes.length);
+  },
 });
+
+/**
+ * Counts one processed Stellar payment in both stellar_transactions_total and
+ * the transaction_rate_per_minute window. Use this instead of calling
+ * stellarTransactions.inc directly.
+ */
+export function recordStellarTransaction(labels: { source: string; outcome: string }): void {
+  stellarTransactions.inc(labels);
+  const now = Date.now();
+  recentTransactionTimes.push(now);
+  pruneRecentTransactions(now);
+}
 
 /** Route template for a finished request, or "unmatched" when no route handled it. */
 export function routeLabel(req: Request): string {

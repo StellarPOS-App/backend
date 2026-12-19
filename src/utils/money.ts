@@ -8,10 +8,13 @@ export const STROOPS_PER_UNIT = 10_000_000n;
 
 /** "12.5" -> 125000000n. Throws on malformed input or more than 7 decimals. */
 export function toStroops(amount: string): bigint {
-  const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(amount.trim());
-  if (!match) throw new Error(`Invalid Stellar amount: "${amount}"`);
-  const [, whole, frac = ''] = match;
-  return BigInt(whole) * STROOPS_PER_UNIT + BigInt(frac.padEnd(7, '0'));
+  const match = /^(\d*)(?:\.(\d{1,7}))?$/.exec(amount.trim());
+  // The whole part may be omitted (".5" is 0.5), but not both parts ("" or ".").
+  if (!match || (match[1] === '' && match[2] === undefined)) {
+    throw new Error(`Invalid Stellar amount: "${amount}"`);
+  }
+  const [, whole = '', frac = ''] = match;
+  return BigInt(whole || '0') * STROOPS_PER_UNIT + BigInt(frac.padEnd(7, '0'));
 }
 
 /** 125000000n -> "12.5000000" (Horizon's canonical format). */

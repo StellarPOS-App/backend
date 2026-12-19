@@ -1,5 +1,6 @@
 import { config } from '@/config/config';
 import { getQueue, setupQueues } from '@/utils/queue';
+import { recordStellarTransaction, registry } from '@/utils/metrics';
 import { api, createProduct, signUp, useDatabase } from './helpers';
 
 useDatabase();
@@ -49,5 +50,19 @@ describe('GET /metrics', () => {
     } finally {
       settings.token = original;
     }
+  });
+});
+
+async function currentRate(): Promise<number> {
+  const match = /^transaction_rate_per_minute (\d+)$/m.exec(await registry.metrics());
+  return Number(match?.[1] ?? 0);
+}
+
+describe('transaction_rate_per_minute', () => {
+  it('reports payments processed in the last minute', async () => {
+    const before = await currentRate();
+    recordStellarTransaction({ source: 'watcher', outcome: 'settled' });
+    recordStellarTransaction({ source: 'manual_hash', outcome: 'rejected' });
+    expect(await currentRate()).toBe(before + 2);
   });
 });

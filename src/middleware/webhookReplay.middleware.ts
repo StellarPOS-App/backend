@@ -1,6 +1,7 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '@/middleware/error.middleware';
+import { logger } from '@/utils/logger';
 import { getRedis } from '@/utils/redis';
 
 export const WEBHOOK_TIMESTAMP_HEADER = 'x-webhook-timestamp';
@@ -45,10 +46,11 @@ function header(req: Request, name: string): string | undefined {
 }
 
 function signaturesMatch(expected: string, received: string): boolean {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(received);
-  // timingSafeEqual throws on different lengths, so compare lengths first.
-  return a.length === b.length && timingSafeEqual(a, b);
+  // Hash both sides to a fixed 32-byte digest first. timingSafeEqual then runs
+  // in constant time whatever the received length, and no length check leaks it.
+  const a = createHash('sha256').update(expected).digest();
+  const b = createHash('sha256').update(received).digest();
+  return timingSafeEqual(a, b);
 }
 
 /**
@@ -99,12 +101,23 @@ export function webhookReplayGuard(options: WebhookReplayOptions): RequestHandle
 
       // Only a validly signed request may touch the store, so unauthenticated
       // callers cannot fill it.
-      const redis = getRedis();
+      // If Redis is unavailable the webhook is still accepted (the signature and
+      // timestamp were already verified), at the cost of replay protection for
+      // this request. The degradation is logged. A replay is still rejected
+      // whenever the store answers.
       const key = `${REPLAY_KEY_PREFIX}${expected}`;
-      if ((await redis.get(key)) !== null) {
-        throw new AppError('Webhook already processed (replay detected)', 409);
+      try {
+        const redis = getRedis();
+        if ((await redis.get(key)) !== null) {
+          throw new AppError('Webhook already processed (replay detected)', 409);
+        }
+        await redis.set(key, '1', replayTtlSeconds);
+      } catch (storeErr) {
+        if (storeErr instanceof AppError) throw storeErr;
+        logger.warn('Webhook replay protection degraded: replay store unavailable', {
+          error: storeErr instanceof Error ? storeErr.message : String(storeErr),
+        });
       }
-      await redis.set(key, '1', replayTtlSeconds);
       next();
     } catch (err) {
       next(err);

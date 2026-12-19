@@ -16,6 +16,12 @@ describe('money', () => {
     expect(fromStroops(toStroops('922337203685.4775807'))).toBe('922337203685.4775807');
   });
 
+  it('accepts amounts without a whole part', () => {
+    expect(toStroops('.5')).toBe(5_000_000n);
+    expect(toStroops('.0000001')).toBe(1n);
+    expect(() => toStroops('.')).toThrow();
+  });
+
   it('rejects malformed amounts', () => {
     for (const bad of ['', '-1', '1.12345678', '1e5', 'abc', '1.']) {
       expect(() => toStroops(bad)).toThrow();
