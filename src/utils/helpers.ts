@@ -101,6 +101,8 @@ export function encodeCursor(item: {
 }): string {
   const ts = item.createdAt ?? item.created_at ?? '';
   const tieBreaker = item.reference ?? item.id;
+  // The first '|' separates the parts, so the timestamp must never contain one.
+  if (ts.includes('|')) throw new Error('cursor timestamp must not contain "|"');
   return Buffer.from(`${ts}|${tieBreaker}`).toString('base64');
 }
 
@@ -108,7 +110,8 @@ export function decodeCursor(cursorStr?: string): { createdAt: string; id: strin
   if (!cursorStr) return undefined;
   try {
     const raw = Buffer.from(cursorStr, 'base64').toString('utf8');
-    // Cursors are "<createdAt>|<id>". '|' cannot appear in timestamps or ids.
+    // Cursors are "<createdAt>|<id>". The timestamp never contains '|', so the
+    // first '|' is always the separator, even when the id contains one.
     // Cursors issued before this change used ':' and are still split on the
     // last ':' so in-flight pagination keeps working.
     const pipe = raw.indexOf('|');

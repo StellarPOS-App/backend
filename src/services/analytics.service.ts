@@ -25,18 +25,23 @@ export interface Summary {
  * new transactions during report generation.
  */
 export function summarize(days = 1): Summary {
+  if (!Number.isInteger(days) || days < 1) {
+    throw new RangeError('days must be a positive integer');
+  }
   const db = getDb();
   // Open a read-only snapshot so the four queries below see a consistent state
   // without holding a write lock that would block concurrent POS transactions.
   db.exec('BEGIN DEFERRED');
-  const since = `datetime('now', 'start of day', '-${days - 1} days')`;
+  // The window offset is passed as a bound parameter, never interpolated.
+  const sinceOffset = `-${days - 1} days`;
+  const since = `datetime('now', 'start of day', ?)`;
   const totals = db
     .prepare(
       `SELECT COUNT(*) AS sales, COALESCE(SUM(total_cents), 0) AS revenue,
               COALESCE(SUM(tax_cents), 0) AS tax, COALESCE(SUM(discount_cents), 0) AS discounts
        FROM transactions WHERE ${COMPLETED} AND created_at >= ${since}`,
     )
-    .get() as { sales: number; revenue: number; tax: number; discounts: number };
+    .get(sinceOffset) as { sales: number; revenue: number; tax: number; discounts: number };
   const byMethod = db
     .prepare(
       `SELECT p.method, COUNT(*) AS count, SUM(p.amount_cents) AS amount
@@ -44,14 +49,14 @@ export function summarize(days = 1): Summary {
        WHERE p.status = 'completed' AND t.${COMPLETED} AND t.created_at >= ${since}
        GROUP BY p.method ORDER BY amount DESC`,
     )
-    .all() as { method: string; count: number; amount: number }[];
+    .all(sinceOffset) as { method: string; count: number; amount: number }[];
   const items = db
     .prepare(
       `SELECT COALESCE(SUM(i.quantity), 0) AS units FROM transaction_items i
        JOIN transactions t ON t.id = i.transaction_id
        WHERE t.${COMPLETED} AND t.created_at >= ${since}`,
     )
-    .get() as { units: number };
+    .get(sinceOffset) as { units: number };
   const counts = db
     .prepare(
       `SELECT
@@ -60,7 +65,7 @@ export function summarize(days = 1): Summary {
          (SELECT COUNT(*) FROM products WHERE active = 1 AND stock <= low_stock_threshold) AS lowStock,
          (SELECT COUNT(*) FROM customers) AS customers`,
     )
-    .get() as { refunds: number; voids: number; lowStock: number; customers: number };
+    .get(sinceOffset, sinceOffset) as { refunds: number; voids: number; lowStock: number; customers: number };
 
   db.exec('COMMIT');
   return {
