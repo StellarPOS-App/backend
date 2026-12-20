@@ -1,7 +1,5 @@
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { config } from '@/config/config';
 import { getDb } from '@/utils/database';
 import { logger } from '@/utils/logger';
@@ -17,6 +15,9 @@ const PREFIX = 'stellarpos-';
  */
 export async function backupDatabase(dir = config.backup.dir, keep = config.backup.keep): Promise<string> {
   mkdirSync(dir, { recursive: true });
+  // Free space before writing: on a full disk the new backup and the cleanup
+  // after it would both fail. Keep one slot free for the new file.
+  pruneBackups(dir, Math.max(keep - 1, 1));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = join(dir, `${PREFIX}${stamp}.db`);
   const db = getDb() as unknown as { backup?: (path: string) => unknown; prepare: (sql: string) => { run: (...args: unknown[]) => unknown } };

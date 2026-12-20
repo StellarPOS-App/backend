@@ -54,12 +54,16 @@ export function buildCheckoutMemo(input: CheckoutMemoInput): string {
     else break;
   }
 
-  const memo = `${merchant} ${amount} ${ref}${tail}`;
+  let memo = `${merchant} ${amount} ${ref}${tail}`;
   if (byteLength(memo) > MAX_MEMO_TEXT_BYTES) {
     // Extremely large amounts: keep the unique suffix and fall back to a
     // byte-safe truncation so we never exceed Stellar's 28-byte limit.
     const keep = MAX_MEMO_TEXT_BYTES - byteLength(tail);
-    return `${Buffer.from(`${merchant} ${amount}`).subarray(0, Math.max(0, keep)).toString('utf8').trim()}${tail}`;
+    memo = `${Buffer.from(`${merchant} ${amount}`).subarray(0, Math.max(0, keep)).toString('utf8').trim()}${tail}`;
+  }
+  // Fail closed: never return a memo over the limit or not valid UTF-8.
+  if (byteLength(memo) > MAX_MEMO_TEXT_BYTES || Buffer.from(memo, 'utf8').toString('utf8') !== memo) {
+    throw new Error(`checkout memo cannot be encoded within ${MAX_MEMO_TEXT_BYTES} bytes`);
   }
   return memo;
 }
