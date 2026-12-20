@@ -134,10 +134,13 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
   next();
 }
 
-/** Constant-time check of "Bearer <METRICS_TOKEN>". Always true when no token is configured. */
+/**
+ * Constant-time check of "Bearer <METRICS_TOKEN>". With no token configured,
+ * access is allowed outside production only; production fails closed.
+ */
 export function metricsAuthorized(header: string | undefined): boolean {
   const token = config.metrics.token;
-  if (!token) return true;
+  if (!token) return !config.isProd;
   const expected = Buffer.from(`Bearer ${token}`);
   const given = Buffer.from(header ?? '');
   return given.length === expected.length && timingSafeEqual(given, expected);
