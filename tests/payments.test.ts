@@ -80,6 +80,10 @@ describe('cash and card', () => {
       .set(bearer(token))
       .send({ transactionId: sale.id, method: 'card', amountCents: 251 })
       .expect(400);
+    const metrics = await api().get('/metrics').expect(200);
+    expect(metrics.text).toMatch(
+      /payment_failures_total\{method="card",reason="amount_exceeds_balance"\} [1-9]\d*/,
+    );
     const second = await api()
       .post('/api/v1/payments')
       .set(bearer(token))
@@ -102,6 +106,10 @@ describe('cash and card', () => {
       .set(bearer(token))
       .send({ transactionId: sale.id, method: 'cash', tenderedCents: 100 })
       .expect(400);
+    const metrics = await api().get('/metrics').expect(200);
+    expect(metrics.text).toMatch(
+      /payment_failures_total\{method="cash",reason="insufficient_tender"\} [1-9]\d*/,
+    );
   });
 });
 
@@ -154,6 +162,10 @@ describe('Stellar payment by hash', () => {
       .send({ transactionId: sale.id, method: 'stellar', stellarTxHash: hash })
       .expect(402);
     expect(res.body.error).toMatch(/expected 12.5000000 USDC/);
+    const metrics = await api().get('/metrics').expect(200);
+    expect(metrics.text).toMatch(
+      /payment_failures_total\{method="stellar",reason="payment_mismatch"\} [1-9]\d*/,
+    );
 
     const payments = await api().get(`/api/v1/payments/transaction/${sale.id}`).set(bearer(token));
     expect(payments.body.data).toEqual([
