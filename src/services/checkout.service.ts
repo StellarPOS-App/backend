@@ -27,16 +27,27 @@ import {
   paymentSatisfies,
   verifyPayment,
   type Expected,
+  type Verification,
 } from '@/services/stellar.service';
 import { getDb, withTransaction } from '@/utils/database';
 import { randomToken } from '@/utils/helpers';
 import { logger } from '@/utils/logger';
 import { centsToAssetAmount } from '@/utils/money';
 import { validateStellarMemo } from '@/utils/stellarMemo';
-import { recordStellarTransaction } from '@/utils/metrics';
+import { paymentFailures, recordStellarTransaction } from '@/utils/metrics';
 
 /** Where a Stellar payment came from, for the stellar_transactions_total metric. */
 type StellarSource = 'checkout_request' | 'manual_hash' | 'watcher';
+
+/** Keeps the payment-failure reason label set bounded for Prometheus. */
+function verificationFailureReason(reason?: string): string {
+  if (reason?.startsWith('Malformed')) return 'invalid_hash';
+  if (reason?.includes('not found')) return 'transaction_not_found';
+  if (reason?.includes('failed on-chain')) return 'transaction_failed';
+  if (reason?.startsWith('Memo')) return 'memo_mismatch';
+  if (reason?.startsWith('Paid') || reason?.startsWith('No payment')) return 'payment_mismatch';
+  return 'verification_failed';
+}
 
 function pendingSale(transactionId: string): Transaction {
   const sale = TransactionModel.findById(transactionId);
@@ -87,10 +98,20 @@ export function recordOfflinePayment(input: {
   amountCents?: number;
   tenderedCents?: number;
 }): { payment: Payment; transaction: Transaction } {
-  const sale = pendingSale(input.transactionId);
+  let sale: Transaction;
+  try {
+    sale = pendingSale(input.transactionId);
+  } catch (error) {
+    paymentFailures.inc({ method: input.method, reason: 'transaction_unavailable' });
+    throw error;
+  }
   const amount = input.amountCents ?? sale.balanceCents;
-  if (amount <= 0) throw badRequest('Amount must be greater than zero');
+  if (amount <= 0) {
+    paymentFailures.inc({ method: input.method, reason: 'invalid_amount' });
+    throw badRequest('Amount must be greater than zero');
+  }
   if (amount > sale.balanceCents) {
+    paymentFailures.inc({ method: input.method, reason: 'amount_exceeds_balance' });
     throw badRequest(`Amount exceeds the balance due (${sale.balanceCents} cents)`);
   }
 
@@ -98,7 +119,10 @@ export function recordOfflinePayment(input: {
   let change: number | null = null;
   if (input.method === 'cash') {
     tendered = input.tenderedCents ?? amount;
-    if (tendered < amount) throw badRequest('Cash tendered is less than the amount');
+    if (tendered < amount) {
+      paymentFailures.inc({ method: input.method, reason: 'insufficient_tender' });
+      throw badRequest('Cash tendered is less than the amount');
+    }
     change = tendered - amount;
   }
 
@@ -133,12 +157,26 @@ export async function recordStellarPayment(input: {
   transactionId: string;
   stellarTxHash: string;
 }): Promise<{ payment: Payment; transaction: Transaction }> {
-  const sale = pendingSale(input.transactionId);
+  let sale: Transaction;
+  try {
+    sale = pendingSale(input.transactionId);
+  } catch (error) {
+    paymentFailures.inc({ method: 'stellar', reason: 'transaction_unavailable' });
+    throw error;
+  }
   if (PaymentModel.findByStellarHash(input.stellarTxHash)) {
+    paymentFailures.inc({ method: 'stellar', reason: 'duplicate_transaction' });
     throw new AppError('This Stellar transaction has already been used for a payment', 409);
   }
-  const result = await verifyPayment(input.stellarTxHash, await expectedFor(sale));
+  let result: Verification;
+  try {
+    result = await verifyPayment(input.stellarTxHash, await expectedFor(sale));
+  } catch (error) {
+    paymentFailures.inc({ method: 'stellar', reason: 'verification_error' });
+    throw error;
+  }
   if (!result.verified) {
+    paymentFailures.inc({ method: 'stellar', reason: verificationFailureReason(result.reason) });
     PaymentModel.create({
       transactionId: sale.id,
       method: 'stellar',
@@ -254,13 +292,20 @@ export async function verifyPaymentRequest(
   }
   if (request.status !== 'pending') throw new AppError(`Payment request is ${request.status}`, 409);
 
-  const result = await verifyPayment(txHash, {
-    destination: request.destination,
-    asset: { code: request.assetCode, issuer: request.assetIssuer },
-    amount: request.amount,
-    memo: request.memo,
-  });
+  let result: Verification;
+  try {
+    result = await verifyPayment(txHash, {
+      destination: request.destination,
+      asset: { code: request.assetCode, issuer: request.assetIssuer },
+      amount: request.amount,
+      memo: request.memo,
+    });
+  } catch (error) {
+    paymentFailures.inc({ method: 'stellar', reason: 'verification_error' });
+    throw error;
+  }
   if (!result.verified) {
+    paymentFailures.inc({ method: 'stellar', reason: verificationFailureReason(result.reason) });
     recordStellarTransaction({ source: 'checkout_request', outcome: 'rejected' });
     throw new AppError(`Stellar payment could not be verified: ${result.reason}`, 402);
   }
@@ -287,6 +332,7 @@ export async function handleIncomingPayment(p: IncomingPayment): Promise<boolean
     amount: request.amount,
   };
   if (!paymentSatisfies(p, expected)) {
+    paymentFailures.inc({ method: 'stellar', reason: 'payment_mismatch' });
     recordStellarTransaction({ source: 'watcher', outcome: 'rejected' });
     logger.warn(
       `Payment ${p.txHash} carries memo ${tx.memo} but pays ${p.amount} ${p.assetCode}; expected ${request.amount} ${request.assetCode}`,
