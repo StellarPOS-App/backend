@@ -23,6 +23,7 @@ whole numbers, or the server refuses to start.
 | Variable | Default | Description |
 |---|---|---|
 | `JWT_SECRET` | none (**required**) | Signs login tokens. Use a random string of at least 32 characters, for example `openssl rand -hex 32`. In production the server refuses secrets shorter than 32 characters. Never reuse it or commit it. |
+| `ENCRYPTION_KEY` | none (**required**) | Independent 32-byte key for encrypting TOTP secrets at rest. Set exactly 64 hexadecimal characters from `openssl rand -hex 32`. HKDF-SHA-256 derives the AES-256-GCM key. Keep it separate from `JWT_SECRET`, secret-store it, and back it up securely; changing it makes existing TOTP ciphertext unreadable. |
 | `JWT_EXPIRES_IN` | `12h` | Token lifetime, in the format accepted by `jsonwebtoken`, for example `12h`, `1d` or `3600`. |
 
 ## Database and backups
@@ -106,5 +107,5 @@ whole numbers, or the server refuses to start.
 ## Test runs
 
 `tests/setup.ts` sets the variables a test run needs, including an in-memory
-database and a test `JWT_SECRET`. You do not need a `.env` file to run
-`npm test`.
+database and test `JWT_SECRET` and `ENCRYPTION_KEY` values. You do not need a
+`.env` file to run `npm test`.

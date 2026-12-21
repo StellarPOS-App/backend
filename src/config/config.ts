@@ -46,6 +46,10 @@ export const config = {
     secret: str('JWT_SECRET'),
     expiresIn: str('JWT_EXPIRES_IN', '12h'),
   },
+  encryption: {
+    // Independent 32-byte key material for data-at-rest encryption.
+    key: str('ENCRYPTION_KEY'),
+  },
   database: {
     path: str('DATABASE_PATH', './data/stellarpos.db'),
   },
@@ -160,6 +164,9 @@ export const config = {
 
 if (config.isProd && config.jwt.secret.length < 32) {
   throw new Error('JWT_SECRET must be at least 32 characters in production');
+}
+if (!/^[\da-f]{64}$/i.test(config.encryption.key)) {
+  throw new Error('ENCRYPTION_KEY must be exactly 64 hexadecimal characters (32 bytes)');
 }
 if (config.email.provider === 'resend' && !config.email.apiKey) {
   throw new Error('EMAIL_API_KEY is required when EMAIL_PROVIDER=resend');

@@ -44,7 +44,7 @@ Requires **Node.js 22.13+** (for `node:sqlite`).
 git clone https://github.com/StellarPOS-App/backend.git
 cd backend
 npm install
-cp .env.example .env          # then set JWT_SECRET (openssl rand -hex 32)
+cp .env.example .env          # then set both secrets to separate random values
 npm run db:seed               # demo store: products, customers, 2 weeks of sales
 npm run dev                   # http://localhost:3000
 ```

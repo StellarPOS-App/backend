@@ -1,5 +1,5 @@
 # Runs the API with a persistent SQLite volume.
-#   cp .env.example .env   # set JWT_SECRET and STELLAR_MERCHANT_PUBLIC_KEY
+#   cp .env.example .env   # set JWT_SECRET, ENCRYPTION_KEY and merchant key
 #   docker compose up --build
 services:
   api:

@@ -6,7 +6,7 @@
 git clone https://github.com/<you>/backend.git
 cd backend
 npm install
-cp .env.example .env    # set JWT_SECRET
+cp .env.example .env    # set JWT_SECRET and ENCRYPTION_KEY
 npm run db:seed
 npm run dev
 ```

@@ -45,7 +45,8 @@ The server reads every variable through `src/config/config.ts`. A variable is
 
 | Variable | Default | Source and behaviour |
 |---|---|---|
-| `JWT_SECRET` | none | `config.ts:40`. Missing it throws `Missing required environment variable JWT_SECRET` at startup (`config.ts:9`). Also derives the key for 2FA secrets (`src/utils/secretBox.ts:10`). |
+| `JWT_SECRET` | none | `config.ts:40`. Missing it throws `Missing required environment variable JWT_SECRET` at startup (`config.ts:9`). Used only for signing login tokens. |
+| `ENCRYPTION_KEY` | none | `config.ts:45`. Required; exactly 64 hexadecimal characters (32 random bytes). HKDF derives the independent key for encrypted TOTP secrets (`src/utils/secretBox.ts`). |
 
 ### Required only under a condition
 
@@ -171,7 +172,7 @@ is deliberate.
 ### Docker Compose (the supported path in the repo)
 
 1. Create `.env` on the host from `.env.example`. Set at least `JWT_SECRET`
-   (`docs/DEVELOPMENT.md:30-34`). For production, set `STELLAR_NETWORK` and
+   and a separate `ENCRYPTION_KEY` (`docs/DEVELOPMENT.md:30-40`). For production, set `STELLAR_NETWORK` and
    `STELLAR_HORIZON_URL` for mainnet, and `STELLAR_MERCHANT_PUBLIC_KEY` if you
    take Stellar payments.
 2. Start or update the service:
@@ -327,9 +328,13 @@ previous image:
 
 ### Secret rotation is not a rollback
 
-Changing `JWT_SECRET` invalidates login tokens and makes encrypted 2FA
-secrets unreadable. Users must re-enrol 2FA (`src/utils/secretBox.ts:7-8`).
-Do not change it as part of a rollback unless you intend that outcome.
+Changing `JWT_SECRET` invalidates login tokens but does not affect encrypted
+2FA secrets. Changing `ENCRYPTION_KEY` makes encrypted TOTP secrets unreadable;
+users must re-enrol 2FA. Existing databases encrypted by earlier versions
+derived their key from `JWT_SECRET`; this release does not transparently migrate
+that ciphertext. Reset existing 2FA enrollments or complete a secure migration
+before upgrading those databases. Do not change either key as part of a rollback
+unless you intend the corresponding outcome.
 
 ## 10. Common failure scenarios
 
@@ -349,7 +354,8 @@ Do not change it as part of a rollback unless you intend that outcome.
 | Stellar payments stay pending | Watcher disabled, or `STELLAR_HORIZON_URL` does not match `STELLAR_NETWORK` | Set `STELLAR_WATCHER_ENABLED=true`, align the network and Horizon URL, and check logs for watcher warnings. | `config.ts:80`, `config.ts:27,64-67`, `docs/DEVELOPMENT.md:144` |
 | Production payments go to testnet | `STELLAR_NETWORK` typo, for example `Mainnet` with a trailing space | Use exactly `mainnet` (lower case). The value is compared with `===`. Check `stellarNetwork` in `/health`. | `config.ts:27` |
 | Browser requests fail CORS | `CLIENT_URL` does not match the POS web app origin | Set `CLIENT_URL` to the exact origin, including scheme and port. | `config.ts:36`, `src/app.ts:31-38` |
-| Users cannot sign in after a deploy with a new secret | `JWT_SECRET` was changed | Restore the old secret, or accept that all sessions end. 2FA users must re-enrol. | `config.ts:40`, `src/utils/secretBox.ts:7-8` |
+| Login tokens become invalid after a deploy | `JWT_SECRET` was changed | Restore the old secret, or have users sign in again; this does not change TOTP encryption. | `config.ts:40` |
+| Enrolled 2FA secrets cannot be decrypted after an upgrade | Existing ciphertext uses the former JWT-derived key, or `ENCRYPTION_KEY` changed | Restore the matching key or complete the documented 2FA reset/migration before deploying. | `src/utils/secretBox.ts`, `docs/ENVIRONMENT.md` |
 | Backup files are not created | `BACKUP_INTERVAL_HOURS=0`, or `BACKUP_DIR` is not writable | Set `BACKUP_INTERVAL_HOURS` above 0 and make `BACKUP_DIR` writable by `node`. Or run `db:backup` manually. | `config.ts:53-54`, `src/utils/backup.ts:33-51` |
 | `npm run db:seed` or `db:backup` not found in the container | Image has no `tsx` and no `src/` | Run these from a checkout, or use a host-side process. | `Dockerfile:16-18`, `package.json:23-25` |
 | Seed refuses to run | Users already exist | Expected for existing data. Set `SEED_FORCE=1` only on a database you can discard. | `src/scripts/seed.ts:57-60`, `docs/ENVIRONMENT.md:73` |

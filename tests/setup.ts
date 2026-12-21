@@ -1,5 +1,6 @@
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-not-for-production-use-0123456789';
+process.env.ENCRYPTION_KEY = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 process.env.WEBHOOK_SECRET = 'test-webhook-secret-not-for-production-use-0123456789';
 process.env.DATABASE_PATH = ':memory:';
 process.env.STELLAR_NETWORK = 'testnet';

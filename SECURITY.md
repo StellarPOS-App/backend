@@ -32,6 +32,8 @@ here (report those upstream; Dependabot tracks them).
   email exists.
 - `JWT_SECRET` has no default. The server refuses to start without one, and
   in production requires at least 32 characters.
+- `ENCRYPTION_KEY` is a separate required secret. HKDF derives the key used to
+  encrypt TOTP secrets at rest; it must never be reused as `JWT_SECRET`.
 - All SQL uses bound parameters. User search terms are escaped for `LIKE`.
 
 ## Supported versions

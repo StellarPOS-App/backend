@@ -27,11 +27,15 @@ npm install
 cp .env.example .env
 ```
 
-Open `.env` and set `JWT_SECRET`. Generate a value with:
+Open `.env` and set `JWT_SECRET` and `ENCRYPTION_KEY`. Generate separate values
+with:
 
 ```bash
 openssl rand -hex 32
 ```
+
+Use the first output for `JWT_SECRET` and generate a second output for
+`ENCRYPTION_KEY`. Do not reuse the same value for both.
 
 Then load the demo store and start the API:
 
@@ -128,14 +132,18 @@ docker compose up --build
 ```
 
 This builds the image, runs it with `NODE_ENV=production` and stores data in
-the `stellarpos-data` volume. Put `JWT_SECRET` in `.env` first. In production
-it must be at least 32 characters, or the server refuses to start.
+the `stellarpos-data` volume. Put separate `JWT_SECRET` and `ENCRYPTION_KEY`
+values in `.env` first. In production, `JWT_SECRET` must be at least 32
+characters; `ENCRYPTION_KEY` must be 64 hexadecimal characters, or the server
+refuses to start.
 
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
 | `Missing required environment variable JWT_SECRET` | Set `JWT_SECRET` in `.env`. Restart after editing. |
+| `Missing required environment variable ENCRYPTION_KEY` | Set `ENCRYPTION_KEY` in `.env` using a separate `openssl rand -hex 32` value. |
+| `ENCRYPTION_KEY must be exactly 64 hexadecimal characters (32 bytes)` | Generate a 32-byte key with `openssl rand -hex 32`. |
 | `JWT_SECRET must be at least 32 characters in production` | Use `openssl rand -hex 32`. |
 | `EMAIL_API_KEY is required when EMAIL_PROVIDER=resend` | Set the key, or keep `EMAIL_PROVIDER=log`. |
 | `TAX_RATE_BPS must be between 0 and 10000` | Use basis points: `750` is 7.5%. |
