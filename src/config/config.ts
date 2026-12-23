@@ -28,6 +28,14 @@ function bool(name: string, fallback: boolean): boolean {
   return ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase());
 }
 
+function storeCurrencyDecimals(): number {
+  const raw = str('STORE_CURRENCY_DECIMALS', '2');
+  if (!/^[0-7]$/.test(raw)) {
+    throw new Error('STORE_CURRENCY_DECIMALS must be an integer between 0 and 7');
+  }
+  return Number(raw);
+}
+
 const env = str('NODE_ENV', 'development') as Env;
 // A typo such as "mainnnet" must stop start-up, not silently select testnet.
 const network = parseStellarNetwork(str('STELLAR_NETWORK', 'testnet'));
@@ -98,6 +106,7 @@ export const config = {
   },
   store: {
     name: str('STORE_NAME', 'StellarPOS Store'),
+    currencyDecimals: storeCurrencyDecimals(),
     currency: str('STORE_CURRENCY', 'USD').toUpperCase(),
     taxRateBps: int('TAX_RATE_BPS', 0),
     // Processing fee in basis points (250 = 2.5%). Always applied with

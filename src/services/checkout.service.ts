@@ -212,7 +212,11 @@ export async function createPaymentRequest(
 
   const destination = merchantAccount();
   const asset = configuredAsset();
-  const amount = centsToAssetAmount(sale.balanceCents, await getAssetRate());
+  const amount = centsToAssetAmount(
+    sale.balanceCents,
+    await getAssetRate(),
+    config.store.currencyDecimals,
+  );
   // Validate merchant-supplied memos at the boundary; otherwise build a
   // unique human-readable MEMO_TEXT within Stellar's 28-byte limit.
   let memo: string;
@@ -223,6 +227,7 @@ export async function createPaymentRequest(
     }
   } else {
     memo = buildCheckoutMemo({
+      decimals: config.store.currencyDecimals,
       merchantName: config.store.name,
       totalCents: sale.balanceCents,
       reference: sale.reference,

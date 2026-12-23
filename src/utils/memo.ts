@@ -5,6 +5,7 @@
  * carries the merchant name and the order total while keeping the uniqueness
  * needed to match an incoming payment back to its checkout.
  */
+import { decimalAmount } from '@/utils/storeCurrency';
 import { randomToken } from '@/utils/helpers';
 
 export const MAX_MEMO_TEXT_BYTES = 28;
@@ -22,8 +23,9 @@ const ascii = (value: string) =>
 
 export interface CheckoutMemoInput {
   merchantName: string;
-  /** Store-currency total in cents. */
+  /** Store-currency total in minor units. */
   totalCents: number;
+  decimals?: number;
   /** Human-facing sale reference, e.g. S-000001. */
   reference: string;
   /** Random part that keeps checkouts for the same sale distinct. */
@@ -38,7 +40,7 @@ export interface CheckoutMemoInput {
 export function buildCheckoutMemo(input: CheckoutMemoInput): string {
   const unique = input.unique ?? randomToken(4);
   let merchant = ascii(input.merchantName) || 'STORE';
-  const amount = (Math.max(0, input.totalCents) / 100).toFixed(2);
+  const amount = decimalAmount(Math.max(0, input.totalCents), input.decimals ?? 2);
   let ref = `${ascii(input.reference) || 'ORDER'}`.slice(-5);
 
   // Reserve space for the unique suffix and separators first.
